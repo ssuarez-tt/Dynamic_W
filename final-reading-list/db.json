@@ -1,0 +1,44 @@
+{
+  "books": [
+    {
+      "id": 1,
+      "title": "The Creative Act",
+      "author": "Rick Rubin",
+      "genre": "Creative practice",
+      "currentPage": 143,
+      "totalPages": 432,
+      "shelf": "reading",
+      "note": "Pause on the idea that attention can become a creative practice."
+    },
+    {
+      "id": 2,
+      "title": "Braiding Sweetgrass",
+      "author": "Robin Wall Kimmerer",
+      "genre": "Nature",
+      "currentPage": 86,
+      "totalPages": 408,
+      "shelf": "reading",
+      "note": "Return to the chapter about reciprocity."
+    },
+    {
+      "id": 3,
+      "title": "The Left Hand of Darkness",
+      "author": "Ursula K. Le Guin",
+      "genre": "Fiction",
+      "currentPage": 0,
+      "totalPages": 304,
+      "shelf": "planned",
+      "note": ""
+    },
+    {
+      "id": 4,
+      "title": "Ways of Seeing",
+      "author": "John Berger",
+      "genre": "Art",
+      "currentPage": 176,
+      "totalPages": 176,
+      "shelf": "reading",
+      "note": "Finished — revisit the opening chapter on looking."
+    }
+  ]
+}

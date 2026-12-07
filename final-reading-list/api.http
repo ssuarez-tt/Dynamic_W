@@ -1,0 +1,43 @@
+### Read the library
+GET http://localhost:3001/books
+
+### Add a book
+POST http://localhost:3001/books
+Content-Type: application/json
+
+{
+  "title": "A book to read",
+  "author": "Reader",
+  "genre": "Fiction",
+  "currentPage": 0,
+  "totalPages": 320,
+  "shelf": "planned",
+  "note": ""
+}
+
+### Replace a book's editable details
+PUT http://localhost:3001/books/1
+Content-Type: application/json
+
+{
+  "id": 1,
+  "title": "A book to read",
+  "author": "Reader",
+  "genre": "Fiction",
+  "currentPage": 0,
+  "totalPages": 320,
+  "shelf": "planned",
+  "note": ""
+}
+
+### Save reading progress without replacing the rest of the record
+PATCH http://localhost:3001/books/1
+Content-Type: application/json
+
+{
+  "currentPage": 42,
+  "shelf": "reading"
+}
+
+### Delete a book
+DELETE http://localhost:3001/books/1
