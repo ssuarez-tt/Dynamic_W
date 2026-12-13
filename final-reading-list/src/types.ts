@@ -1,8 +1,15 @@
 export type BookShelf = 'reading' | 'planned'
 export type LibraryFilter = 'all' | 'reading' | 'planned' | 'finished'
 
+export interface User {
+  id: number
+  name: string
+  email: string
+}
+
 export interface Book {
   id: number
+  userId: number
   title: string
   author: string
   genre: string
@@ -12,7 +19,7 @@ export interface Book {
   note: string
 }
 
-export type BookDraft = Omit<Book, 'id'>
+export type BookDraft = Omit<Book, 'id' | 'userId'>
 
 export interface ReadingStats {
   total: number

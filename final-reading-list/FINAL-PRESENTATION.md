@@ -15,29 +15,66 @@ settle back into a book.
 ## Five-minute presentation sequence
 
 1. **Purpose and audience — 30 seconds.** Introduce Margins and the reader it
-   is for. Point out that the design is meant to feel like a reading journal,
-   not a generic task list.
+   is for. Show the sign-in/register screen, then point out that the design is
+   meant to feel like a reading journal, not a generic task list.
 2. **The user story and the data — 30 seconds.** Show current page, total
    pages, note, author, genre, and shelf. Explain that current page is the
    field that serves the story.
 3. **Live progress demo — 60 seconds.** Change a book's page, save it, and
    show the progress bar and page count update. Refresh the browser to show
    that the server kept the value.
-4. **CRUD and discovery — 60 seconds.** Add a book, edit its details, search
-   for it, switch shelves, and remove it. Mention that filtering and totals
-   are derived from book data.
+4. **Book details and discovery — 60 seconds.** Open a book's information,
+   show its note, and optionally translate it. Then demonstrate search,
+   shelves, and editing. Mention that filtering and totals are derived from
+   book data and that the API scopes books to the signed-in account.
 5. **States and phone layout — 45 seconds.** Show the loading/empty/error
-   treatment if available. Use a narrow viewport and point out the stacked
-   navigation and book controls. If time allows, stop JSON Server and
-   demonstrate the useful error message.
-6. **Code walkthrough — 75 seconds.** Trace `BookCard` → `saveReadingProgress`
-   → `PATCH /books/:id` → the fulfilled case in `booksSlice`. Then show
-   `selectVisibleBooks` and `selectReadingStats`, and explain why those
-   values are derived rather than stored.
+   treatment. To reproduce the API error, follow the **Test API error
+   handling** steps in `README.md`. Use a narrow viewport and point out the
+   stacked navigation and book controls.
+6. **Useful code — 75 seconds.** Present the reading-progress save handler
+   below. Explain how it rejects invalid page numbers, waits for the server,
+   and restores the last saved value if the request fails. Trace
+   `saveReadingProgress` → `PATCH /books/:id` → the fulfilled case in
+   `booksSlice`.
 7. **Reflection and next step — 20 seconds.** Mention the design choices
    learned from the midterm: `PATCH` for partial updates, waiting for the
    server before changing saved state, and a per-book saving map. Close with
-   the next step: a hosted, validated, user-scoped API.
+   the next step: persistent sessions and production authentication controls.
+
+## A practical code example
+
+This excerpt from `src/components/BookCard.tsx` protects the saved reading
+position from invalid input and failed network requests:
+
+```tsx
+const pageNumber = Number(pageInput)
+
+const handleProgressSave = async (event: FormEvent<HTMLFormElement>) => {
+  event.preventDefault()
+
+  if (
+    pageInput.trim() === ''
+    || !Number.isSafeInteger(pageNumber)
+    || pageNumber < 0
+    || pageNumber > book.totalPages
+  ) {
+    setPageError(`Enter a whole page from 0 to ${book.totalPages}.`)
+    return
+  }
+
+  try {
+    await dispatch(saveReadingProgress({id: book.id, currentPage: pageNumber})).unwrap()
+    setPageError('')
+  } catch {
+    setPageInput(String(book.currentPage))
+    setPageError(`Not saved. Your last saved page is still ${book.currentPage}.`)
+  }
+}
+```
+
+The thunk sends the update to the API. Redux replaces the stored book only
+after the server confirms the save, so this handler can safely restore its
+input to the last confirmed page on failure.
 
 ## Run before presenting
 
@@ -45,8 +82,6 @@ Start these in separate terminals from this project directory:
 
 ```powershell
 npm run server
+npm run translation-server
 npm run dev
 ```
-
-Use the seeded sample books from `db.json`. Check the progress save and page
-refresh before class, and check the layout at phone width.

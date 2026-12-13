@@ -17,26 +17,34 @@ placement, page counts, and notes can also be added and edited.
 
 ## Run locally
 
-Use two terminals in this directory:
+Install dependencies once:
 
 ```powershell
 npm install
 ```
 
-Terminal 1 — the JSON Server API:
+Run each service in its own terminal from this directory.
+
+Terminal 1 — the account and book API:
 
 ```powershell
 npm run server
 ```
 
-Terminal 2 — the Vite app:
+Terminal 2 — the on-demand note translation proxy:
+
+```powershell
+npm run translation-server
+```
+
+Terminal 3 — the Vite app:
 
 ```powershell
 npm run dev
 ```
 
-Open the local URL printed by Vite. The API is at `http://localhost:3001/books`.
-JSON Server persists changes to `db.json`.
+Open the local URL printed by Vite. The account and book API listens on port
+3001 and persists its data to `db.json`.
 
 To check the TypeScript and production build:
 
@@ -45,16 +53,37 @@ npm run typecheck
 npm run build
 ```
 
+## Test API error handling
+
+1. Start the API, translation proxy, and Vite. Sign in and wait for the book
+   list to load.
+2. In the terminal running `npm run server`, press `Ctrl+C` to stop the API.
+   Leave Vite running.
+3. Change a book's current page and select **Save page**. The app should show a
+   connection error, keep the last saved page, and report that the change was
+   not saved.
+4. Reload the browser to test the initial-load error. The library should show
+   an error message and a **Try again** button.
+5. Restart the API with `npm run server`, then select **Try again**. The
+   books should load from `db.json`; the failed page change should not have
+   been persisted.
+6. To test translation errors, stop the translation proxy, open a book with a
+   note, and select **Translate note**. The information panel should show a
+   service error. Restart it with `npm run translation-server` and retry.
+
 ## What it does
 
 - Create, read, edit, and remove books; server changes remain after refresh.
+- Register, sign in, and sign out; the API scopes each book to its account.
+- Delete an account after confirming its password; remove its books and sessions.
+- Import and export a validated JSON book list; imports belong to the signed-in account.
 - Save a current page inline, with whole-number and total-page validation.
 - See a progress bar and derived percentage for every book.
 - Keep a planned shelf and a currently-reading shelf. A book is considered
   finished when its current page reaches its total page count.
 - Search by title, author, or genre and filter by shelf.
 - See derived counts for reading, planned, finished, and total pages read.
-- Add and edit optional notes without sending them to any translation service.
+- View book information and translate a note on demand.
 - Use loading, empty, and actionable error states; a failed request does not
   pretend that a change succeeded.
 - Use the library at phone width, with responsive cards and large touch
@@ -64,9 +93,11 @@ npm run build
 
 The app uses Redux Toolkit rather than Context because book data and the
 request lifecycle are shared by the library, filters, create/edit form, and
-individual book cards. `booksSlice` owns server data, loading/error state, and
-per-book save/delete status. `uiSlice` owns the current search and shelf
-filter. Each network operation is a `createAsyncThunk`; its pending,
+individual book cards. `authSlice` owns the signed-in user and auth lifecycle.
+`booksSlice` owns server data, loading/error state, and per-book save/delete
+status. `uiSlice` owns the current search and shelf filter. The API associates
+each book with a `userId` from the server-side session. Each network operation
+is a `createAsyncThunk`; its pending,
 fulfilled, and rejected actions update the store in `extraReducers`.
 
 Temporary input values and whether the edit dialog is open stay local to the
@@ -78,7 +109,8 @@ not disable every other book.
 `Book` and `BookDraft` types are shared by the API, store, thunks, and
 components. TypeScript checks the code against those declarations; it does
 not validate JSON received from the server at runtime. Business validation is
-currently in the app, so a direct API request can bypass it.
+currently in the app, so a direct API request can bypass it. The API itself
+enforces account ownership for book routes.
 
 The app intentionally stays on one screen: a focused reading library is a
 better fit for this project than adding routes that do not serve the user
@@ -88,14 +120,34 @@ story.
 
 | Action | Request | Purpose |
 | --- | --- | --- |
-| Load | `GET /books` | Read the library |
-| Create | `POST /books` | Add a complete book record |
+| Register | `POST /auth/register` | Create an account and start a session |
+| Sign in | `POST /auth/login` | Verify credentials and start a session |
+| Session | `GET /auth/me`, `POST /auth/logout` | Restore or end the current session |
+| Delete account | `DELETE /auth/account` | Verify password, then delete the account and its books |
+| Load | `GET /books` | Read the signed-in user's library |
+| Create | `POST /books` | Add a book to the signed-in user's library |
 | Edit details | `PUT /books/:id` | Replace a complete book record |
 | Save progress | `PATCH /books/:id` | Update the current page and shelf without replacing other fields |
 | Remove | `DELETE /books/:id` | Delete a book after the server confirms |
+| Translate note | `POST http://localhost:3002/api/translate` | Translate a selected note on demand |
 
 `api.http` contains example requests. The browser does not write to `db.json`
-directly; Axios sends requests to JSON Server.
+directly; Axios sends requests to the local API server. Passwords are stored
+as scrypt hashes in the ignored `server/users.json` file, and the server
+returns only public account fields. Vite blocks direct reads of those local
+data files. Sessions use an HttpOnly, SameSite cookie and are kept in memory,
+so restarting the API logs everyone out.
+
+Book-list transfer uses a versioned JSON file with book details, notes, and
+reading progress. Export includes the signed-in account's entire library,
+regardless of the current search or shelf filter; imported IDs and ownership
+fields are ignored. Exports include private notes, so keep the file private.
+
+Note translation uses the local proxy in `translation-server/`, which forwards
+the selected note to the unofficial Google Translate service only after the
+reader clicks **Translate note**. Translation results are not saved. Do not
+translate private or sensitive notes; the proxy must be running for this
+feature to work.
 
 ## Design and scope
 
@@ -104,10 +156,12 @@ warm paper tones, forest green navigation, typographic hierarchy, and
 illustrated book covers made with CSS. Search, filters, progress, notes, and
 the add/edit dialog are all part of the same small-screen-friendly library.
 
-This is a local, single-reader prototype. It has no authentication or hosted
-database, and JSON Server does not enforce the app's page-count rules. For a
-deployed version, the API would need server-side validation and user-scoped
-records.
+This is a local account prototype. The server verifies passwords and enforces
+book ownership, but it does not yet include production controls such as
+rate-limiting, email verification, HTTPS deployment, or persistent sessions.
+The first account created claims the existing sample books; later accounts
+start with an empty library. Use a production identity provider or harden the
+server before deploying this publicly.
 
 ## Build review
 
@@ -121,6 +175,7 @@ records.
 - [x] Keep full CRUD and meaningful loading, empty, and error states.
 - [x] Separate server data, UI filters, and component-local form state.
 - [x] Make counts and progress derived, not duplicated state.
+- [x] Add account registration, sign-in, and server-enforced book ownership.
 - [x] Design the library for a narrow screen as well as a desktop.
 - [x] Document how to run and present the app.
 
@@ -136,17 +191,12 @@ records.
   pages. Storing another completion flag would let those values disagree.
 - The total-page value must be checked when saving a current page and when
   changing a book's page count.
-- Types help keep code consistent but do not validate the data boundary;
-  JSON Server could still return a record that violates the `Book` interface.
+- Types help keep code consistent but do not validate every API response;
+  runtime validation is still needed at the data boundary.
 
 ## If I had another week
 
 I would move the data to a hosted API with server-side validation and
 reader-specific accounts, then add a reading-goal view based on dates and
-sessions. The current version keeps to the single-reader local API so the
-core progress workflow remains easy to understand and demonstrate.
-
-## Presentation
-
-See [FINAL-PRESENTATION.md](./FINAL-PRESENTATION.md) for a five-minute demo
-sequence and code walkthrough.
+sessions. The current version keeps account sessions in memory so the core
+reading workflow remains easy to understand and demonstrate.

@@ -119,7 +119,7 @@ const BookForm = ({book, onClose, onSave}: BookFormProps) => {
             <label className="form-field" htmlFor={`${id}-genre`}>
               <span>Genre</span>
               <select id={`${id}-genre`} value={genre} onChange={(event) => setGenre(event.target.value)}>
-                {['Fiction', 'Nature', 'Memoir', 'Science', 'Art', 'Design', 'History', 'Creative practice', 'Other'].map((option) => (
+                {['Fiction', 'Nature', 'Memoir', 'Science', 'Art', 'Design', 'History', 'Creative practice', 'Poetry', 'Other'].map((option) => (
                   <option key={option} value={option}>{option}</option>
                 ))}
               </select>

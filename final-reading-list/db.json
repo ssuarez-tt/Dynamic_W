@@ -1,44 +1,37 @@
 {
   "books": [
     {
-      "id": 1,
-      "title": "The Creative Act",
-      "author": "Rick Rubin",
-      "genre": "Creative practice",
-      "currentPage": 143,
-      "totalPages": 432,
+      "title": "The State and Revolution",
+      "author": "Vladimir Lenin",
+      "genre": "Other",
+      "currentPage": 12,
+      "totalPages": 300,
       "shelf": "reading",
-      "note": "Pause on the idea that attention can become a creative practice."
+      "note": "The state is a product and a manifestation of the irreconcilability of class antagonisms. The state arises where, when and insofar as class antagonism objectively cannot be reconciled. And, conversely, the existence of the state proves that the class antagonisms are irreconcilable.",
+      "userId": 1,
+      "id": 1
     },
     {
-      "id": 2,
-      "title": "Braiding Sweetgrass",
-      "author": "Robin Wall Kimmerer",
-      "genre": "Nature",
-      "currentPage": 86,
-      "totalPages": 408,
+      "title": "What Is to Be Done?",
+      "author": "Vladimir Lenin",
+      "genre": "Other",
+      "currentPage": 31,
+      "totalPages": 300,
       "shelf": "reading",
-      "note": "Return to the chapter about reciprocity."
+      "note": "",
+      "userId": 1,
+      "id": 2
     },
     {
-      "id": 3,
-      "title": "The Left Hand of Darkness",
-      "author": "Ursula K. Le Guin",
-      "genre": "Fiction",
-      "currentPage": 0,
-      "totalPages": 304,
-      "shelf": "planned",
-      "note": ""
-    },
-    {
-      "id": 4,
-      "title": "Ways of Seeing",
-      "author": "John Berger",
-      "genre": "Art",
-      "currentPage": 176,
-      "totalPages": 176,
+      "title": "La Barcarola",
+      "author": "Pablo Neruda",
+      "genre": "Poetry",
+      "currentPage": 175,
+      "totalPages": 175,
       "shelf": "reading",
-      "note": "Finished — revisit the opening chapter on looking."
+      "note": "",
+      "userId": 1,
+      "id": 3
     }
   ]
 }

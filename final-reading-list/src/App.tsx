@@ -1,15 +1,32 @@
 import {useEffect, useState} from 'react'
+import AuthScreen from './components/AuthScreen'
 import BookCard from './components/BookCard'
 import BookForm from './components/BookForm'
+import BookTransferTools from './components/BookTransferTools'
+import DeleteAccountDialog from './components/DeleteAccountDialog'
 import {
   addBook,
+  booksCleared,
   errorDismissed,
   loadBooks,
   removeBook,
   saveBook,
+  selectBooks,
   selectBooksError,
   selectBooksLoading,
 } from './features/booksSlice'
+import {
+  authErrorCleared,
+  checkSession,
+  deleteAccount as deleteAccountAction,
+  selectAuthError,
+  selectCurrentUser,
+  selectIsAuthSubmitting,
+  selectIsCheckingSession,
+  signIn,
+  signOut,
+  signUp,
+} from './features/authSlice'
 import {selectReadingStats, selectVisibleBooks} from './features/selectors'
 import {filterChanged, searchChanged} from './features/uiSlice'
 import {useAppDispatch, useAppSelector} from './hooks'
@@ -18,17 +35,50 @@ import type {Book, BookDraft, LibraryFilter} from './types'
 const App = () => {
   const dispatch = useAppDispatch()
   const books = useAppSelector(selectVisibleBooks)
+  const allBooks = useAppSelector(selectBooks)
   const stats = useAppSelector(selectReadingStats)
   const filter = useAppSelector((state) => state.ui.filter)
   const search = useAppSelector((state) => state.ui.search)
+  const currentUser = useAppSelector(selectCurrentUser)
+  const isCheckingSession = useAppSelector(selectIsCheckingSession)
+  const isAuthSubmitting = useAppSelector(selectIsAuthSubmitting)
+  const authError = useAppSelector(selectAuthError)
+  const booksError = useAppSelector(selectBooksError)
   const isLoading = useAppSelector(selectBooksLoading)
-  const error = useAppSelector(selectBooksError)
+  const error = booksError
   const [formOpen, setFormOpen] = useState(false)
   const [editingBook, setEditingBook] = useState<Book | null>(null)
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false)
 
   useEffect(() => {
-    void dispatch(loadBooks())
+    void dispatch(checkSession())
   }, [dispatch])
+
+  useEffect(() => {
+    if (currentUser) void dispatch(loadBooks(currentUser.id))
+    else if (!isCheckingSession) dispatch(booksCleared())
+  }, [currentUser, dispatch, isCheckingSession])
+
+  const handleSignIn = async (credentials: {email: string; password: string}) => {
+    await dispatch(signIn(credentials)).unwrap()
+  }
+
+  const handleSignUp = async (details: {name: string; email: string; password: string}) => {
+    await dispatch(signUp(details)).unwrap()
+  }
+
+  const handleSignOut = () => {
+    void dispatch(signOut())
+  }
+
+  const handleDeleteAccount = async (password: string) => {
+    await dispatch(deleteAccountAction(password)).unwrap()
+  }
+
+  const closeDeleteAccount = () => {
+    dispatch(authErrorCleared())
+    setDeleteAccountOpen(false)
+  }
 
   const openNewBookForm = () => {
     setEditingBook(null)
@@ -42,11 +92,23 @@ const App = () => {
 
   const handleSaveBook = async (draft: BookDraft) => {
     if (editingBook) {
-      await dispatch(saveBook({...draft, id: editingBook.id})).unwrap()
-    } else {
-      await dispatch(addBook(draft)).unwrap()
-    }
+      await dispatch(saveBook({...draft, id: editingBook.id, userId: editingBook.userId})).unwrap()
+    } else await dispatch(addBook(draft)).unwrap()
     closeBookForm()
+  }
+
+  const handleImportBooks = async (drafts: BookDraft[]) => {
+    let imported = 0
+    for (const draft of drafts) {
+      try {
+        await dispatch(addBook(draft)).unwrap()
+        imported += 1
+      } catch (importError) {
+        const details = typeof importError === 'string' ? importError : 'The server rejected the book.'
+        throw new Error(`Imported ${imported} of ${drafts.length} books. ${details}`)
+      }
+    }
+    return imported
   }
 
   const handleDeleteBook = (book: Book) => {
@@ -54,6 +116,22 @@ const App = () => {
   }
 
   const visibleCountLabel = books.length === 1 ? 'book' : 'books'
+
+  if (isCheckingSession) {
+    return <main className="auth-loading" role="status">Checking your session…</main>
+  }
+
+  if (!currentUser) {
+    return (
+      <AuthScreen
+        error={authError}
+        isSubmitting={isAuthSubmitting}
+        onClearError={() => dispatch(authErrorCleared())}
+        onSignIn={handleSignIn}
+        onSignUp={handleSignUp}
+      />
+    )
+  }
 
   return (
     <div className="app-shell">
@@ -103,8 +181,28 @@ const App = () => {
         </div>
 
         <div className="sidebar-footer">
-          <span className="reader-avatar" aria-hidden="true">R</span>
-          <span><strong>Your reading space</strong><small>Just for you</small></span>
+          <span className="reader-avatar" aria-hidden="true">{currentUser.name.slice(0, 1).toUpperCase()}</span>
+          <span className="account-identity">
+            <strong>{currentUser.name}</strong>
+            <small>{currentUser.email}</small>
+            {authError && <small className="account-error">{authError}</small>}
+          </span>
+          <div className="account-actions">
+            <button type="button" className="account-logout" onClick={handleSignOut} disabled={isAuthSubmitting}>
+              Sign out
+            </button>
+            <button
+              type="button"
+              className="account-delete"
+              onClick={() => {
+                dispatch(authErrorCleared())
+                setDeleteAccountOpen(true)
+              }}
+              disabled={isAuthSubmitting}
+            >
+              Delete account
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -157,7 +255,11 @@ const App = () => {
               <span className="error-symbol" aria-hidden="true">!</span>
               <p>{error}</p>
               {isLoading ? null : (
-                <button type="button" className="button button-small" onClick={() => void dispatch(loadBooks())}>
+                <button
+                  type="button"
+                  className="button button-small"
+                  onClick={() => void dispatch(loadBooks(currentUser.id))}
+                >
                   Try again
                 </button>
               )}
@@ -165,7 +267,9 @@ const App = () => {
                 type="button"
                 className="icon-button error-dismiss"
                 aria-label="Dismiss error"
-                onClick={() => dispatch(errorDismissed())}
+                onClick={() => {
+                  dispatch(errorDismissed())
+                }}
               >
                 ×
               </button>
@@ -181,9 +285,12 @@ const App = () => {
                   {isLoading ? 'Gathering your books…' : `${books.length} ${visibleCountLabel} to return to`}
                 </p>
               </div>
-              <button type="button" className="button button-quiet" onClick={openNewBookForm}>
-                <span aria-hidden="true">＋</span> Add to shelf
-              </button>
+              <div className="section-heading-actions">
+                <BookTransferTools books={allBooks} onImport={handleImportBooks} />
+                <button type="button" className="button button-quiet" onClick={openNewBookForm}>
+                  <span aria-hidden="true">＋</span> Add to shelf
+                </button>
+              </div>
             </div>
 
             {isLoading && stats.total === 0 ? (
@@ -241,6 +348,16 @@ const App = () => {
           book={editingBook ?? undefined}
           onClose={closeBookForm}
           onSave={handleSaveBook}
+        />
+      )}
+      {deleteAccountOpen && (
+        <DeleteAccountDialog
+          email={currentUser.email}
+          error={authError}
+          isSubmitting={isAuthSubmitting}
+          onCancel={closeDeleteAccount}
+          onClearError={() => dispatch(authErrorCleared())}
+          onConfirm={handleDeleteAccount}
         />
       )}
     </div>

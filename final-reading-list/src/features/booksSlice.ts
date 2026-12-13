@@ -5,6 +5,7 @@ import type {Book, BookDraft} from '../types'
 
 interface BooksState {
   items: Book[]
+  userId: number | null
   isLoading: boolean
   savingById: Record<number, boolean>
   deletingById: Record<number, boolean>
@@ -18,15 +19,16 @@ interface ThunkConfig {
 
 const initialState: BooksState = {
   items: [],
+  userId: null,
   isLoading: true,
   savingById: {},
   deletingById: {},
   error: null,
 }
 
-export const loadBooks = createAsyncThunk<Book[], void, ThunkConfig>(
+export const loadBooks = createAsyncThunk<Book[], number, ThunkConfig>(
   'books/load',
-  async (_argument, {rejectWithValue}) => {
+  async (_userId, {rejectWithValue}) => {
     try {
       return await api.fetchBooks()
     } catch (error) {
@@ -100,21 +102,35 @@ const booksSlice = createSlice({
   name: 'books',
   initialState,
   reducers: {
+    booksCleared(state) {
+      state.items = []
+      state.userId = null
+      state.isLoading = false
+      state.savingById = {}
+      state.deletingById = {}
+      state.error = null
+    },
     errorDismissed(state) {
       state.error = null
     },
   },
   extraReducers: (builder) => {
     builder
-      .addCase(loadBooks.pending, (state) => {
+      .addCase(loadBooks.pending, (state, action) => {
+        state.userId = action.meta.arg
+        state.items = []
+        state.savingById = {}
+        state.deletingById = {}
         state.isLoading = true
         state.error = null
       })
       .addCase(loadBooks.fulfilled, (state, action) => {
+        if (state.userId !== action.meta.arg) return
         state.items = action.payload
         state.isLoading = false
       })
       .addCase(loadBooks.rejected, (state, action) => {
+        if (state.userId !== action.meta.arg) return
         state.isLoading = false
         state.error = action.payload ?? action.error.message ?? 'Could not load the library.'
       })
@@ -122,6 +138,7 @@ const booksSlice = createSlice({
         state.error = null
       })
       .addCase(addBook.fulfilled, (state, action) => {
+        if (state.userId !== action.payload.userId) return
         state.items.unshift(action.payload)
       })
       .addCase(addBook.rejected, (state, action) => {
@@ -168,7 +185,7 @@ const booksSlice = createSlice({
   },
 })
 
-export const {errorDismissed} = booksSlice.actions
+export const {booksCleared, errorDismissed} = booksSlice.actions
 export const selectBooks = (state: RootState) => state.books.items
 export const selectBooksLoading = (state: RootState) => state.books.isLoading
 export const selectSavingById = (state: RootState) => state.books.savingById

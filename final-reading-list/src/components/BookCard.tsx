@@ -2,6 +2,7 @@ import {useEffect, useState, type FormEvent} from 'react'
 import {saveReadingProgress, selectDeletingById, selectSavingById} from '../features/booksSlice'
 import {useAppDispatch, useAppSelector} from '../hooks'
 import type {Book} from '../types'
+import BookInfo from './BookInfo'
 
 interface BookCardProps {
   book: Book
@@ -16,6 +17,7 @@ const BookCard = ({book, onDelete, onEdit}: BookCardProps) => {
   const [pageInput, setPageInput] = useState(String(book.currentPage))
   const [pageError, setPageError] = useState('')
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [infoOpen, setInfoOpen] = useState(false)
   const isSaving = Boolean(savingById[book.id])
   const isDeleting = Boolean(deletingById[book.id])
   const progress = Math.min(100, Math.round((book.currentPage / book.totalPages) * 100))
@@ -72,8 +74,8 @@ const BookCard = ({book, onDelete, onEdit}: BookCardProps) => {
             <span className="status-dot" aria-hidden="true" />
             {shelfLabel}
           </span>
-          <button type="button" className="icon-button edit-icon" onClick={onEdit} aria-label={`Edit ${book.title}`}>
-            <span aria-hidden="true">↗</span>
+          <button type="button" className="icon-button info-icon" onClick={() => setInfoOpen(true)} aria-label={`Book information for ${book.title}`}>
+            <span aria-hidden="true">i</span>
           </button>
         </div>
 
@@ -141,6 +143,7 @@ const BookCard = ({book, onDelete, onEdit}: BookCardProps) => {
           )}
         </div>
       </div>
+      {infoOpen && <BookInfo book={book} onClose={() => setInfoOpen(false)} />}
     </article>
   )
 }
@@ -151,7 +154,7 @@ const genreCoverClass = (genre: string): string => {
   if (normalizedGenre.includes('nature')) return 'book-cover--green'
   if (normalizedGenre.includes('art') || normalizedGenre.includes('visual')) return 'book-cover--terracotta'
   if (normalizedGenre.includes('memoir') || normalizedGenre.includes('creative')) return 'book-cover--gold'
-  if (normalizedGenre.includes('science') || normalizedGenre.includes('history')) return 'book-cover--plum'
+  if (normalizedGenre.includes('science') || normalizedGenre.includes('history') || normalizedGenre.includes('poetry')) return 'book-cover--plum'
   return 'book-cover--blue'
 }
 

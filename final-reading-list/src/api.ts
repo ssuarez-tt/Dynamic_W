@@ -1,13 +1,51 @@
 import axios from 'axios'
-import type {Book, BookDraft} from './types'
+import type {Book, BookDraft, User} from './types'
 
+const apiHost = typeof window === 'undefined' ? 'localhost' : window.location.hostname
 const client = axios.create({
-  baseURL: 'http://localhost:3001',
+  baseURL: `http://${apiHost}:3001`,
   headers: {'Content-Type': 'application/json'},
+  withCredentials: true,
 })
 
+export interface LoginCredentials {
+  email: string
+  password: string
+}
+
+export interface RegistrationDetails extends LoginCredentials {
+  name: string
+}
+
+export const getCurrentUser = async (): Promise<User | null> => {
+  try {
+    const response = await client.get<User>('/auth/me')
+    return response.data
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response?.status === 401) return null
+    throw error
+  }
+}
+
+export const login = async (credentials: LoginCredentials): Promise<User> => {
+  const response = await client.post<User>('/auth/login', credentials)
+  return response.data
+}
+
+export const register = async (details: RegistrationDetails): Promise<User> => {
+  const response = await client.post<User>('/auth/register', details)
+  return response.data
+}
+
+export const logout = async (): Promise<void> => {
+  await client.post('/auth/logout')
+}
+
+export const deleteAccount = async (password: string): Promise<void> => {
+  await client.delete('/auth/account', {data: {password}})
+}
+
 export const fetchBooks = async (): Promise<Book[]> => {
-  // The generic describes what the app expects; it does not validate server data.
   const response = await client.get<Book[]>('/books')
   return response.data
 }
@@ -33,6 +71,61 @@ export const updateReadingProgress = async (
 
 export const deleteBook = async (id: number): Promise<void> => {
   await client.delete(`/books/${id}`)
+}
+
+export interface NoteTranslation {
+  translatedText: string
+  targetLanguage: string
+  detectedLanguage: string
+}
+
+export const translateNote = async (
+  text: string,
+  targetLanguage: string,
+): Promise<NoteTranslation> => {
+  try {
+    const response = await axios.post<unknown>('http://localhost:3002/api/translate', {
+      text,
+      targetLanguage,
+    })
+    const data = response.data
+    if (
+      typeof data !== 'object'
+      || data === null
+      || !('translatedText' in data)
+      || typeof data.translatedText !== 'string'
+      || !('targetLanguage' in data)
+      || typeof data.targetLanguage !== 'string'
+    ) {
+      throw new Error('Translation service returned an invalid response.')
+    }
+
+    return {
+      translatedText: data.translatedText,
+      targetLanguage: data.targetLanguage,
+      detectedLanguage: 'detectedLanguage' in data && typeof data.detectedLanguage === 'string'
+        ? data.detectedLanguage
+        : '',
+    }
+  } catch (error) {
+    if (error instanceof Error && !axios.isAxiosError(error)) throw error
+    if (axios.isAxiosError<unknown>(error)) {
+      const data = error.response?.data
+      if (
+        typeof data === 'object'
+        && data !== null
+        && 'error' in data
+        && typeof data.error === 'string'
+      ) {
+        throw new Error(data.error)
+      }
+      if (!error.response) {
+        throw new Error('Translation service unavailable. Start it with npm run translation-server.')
+      }
+      throw new Error(`Translation failed (server returned ${error.response.status}).`)
+    }
+    throw new Error('Translation failed. Please try again.')
+  }
 }
 
 export const getRequestErrorMessage = (error: unknown, action: string): string => {
