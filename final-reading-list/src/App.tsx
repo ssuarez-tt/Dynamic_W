@@ -45,7 +45,6 @@ const App = () => {
   const authError = useAppSelector(selectAuthError)
   const booksError = useAppSelector(selectBooksError)
   const isLoading = useAppSelector(selectBooksLoading)
-  const error = booksError
   const [formOpen, setFormOpen] = useState(false)
   const [editingBook, setEditingBook] = useState<Book | null>(null)
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false)
@@ -250,10 +249,10 @@ const App = () => {
             <StatCard label="FINISHED" value={stats.finished} detail="stories you carried through" tone="plum" />
           </section>
 
-          {error && (
+          {booksError && (
             <div className="error-banner" role="alert">
               <span className="error-symbol" aria-hidden="true">!</span>
-              <p>{error}</p>
+              <p>{booksError}</p>
               {isLoading ? null : (
                 <button
                   type="button"
